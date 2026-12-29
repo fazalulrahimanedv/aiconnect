@@ -70,9 +70,8 @@ test.describe('a visitor signed in to nothing', () => {
     await playFreeAnswers(context, { left: 3 });
     await asVisitorBrowser(page);
     await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
-    await expect(page.locator('.aic-free-intro')).toHaveText(
-      'This site answers your first few questions for free, with no sign in. Free AI models write the answers, and '
-      + 'their providers may use your question for training.');
+    // No promise before the gateway said answers are left: it may refuse this site or visitor (#2039).
+    await expect(page.locator('.aic-free-intro')).toHaveCount(0);
     await shot(page, 'empty');
     await useTheFreeAnswers(page);
 
@@ -212,7 +211,7 @@ test.describe('a script on the page', () => {
     await playFreeAnswers(context, free);
     await asVisitorBrowser(page);
     await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
-    await expect(page.locator('.aic-free-intro')).toBeVisible();
+    await expect(page.locator('.aic-free-intro')).toHaveCount(0);
     await page.evaluate(() => {
       const field = document.querySelector<HTMLTextAreaElement>('textarea')!;
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'A calm book');

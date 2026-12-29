@@ -16,6 +16,16 @@ export function freeOf(state: ConnectionState): FreeAnswersState | null {
 /** Whether the page answers for free now. */
 export const answersFree = (state: ConnectionState): boolean => Boolean(freeOf(state)?.session);
 
+/**
+ * Whether the empty conversation may promise free answers: only once the gateway said some are left. Before
+ * the first answer the count is unknown, and the gateway may refuse this site or visitor, so the promise
+ * would stand one message before its refusal (#2039). The question still goes to the free answers either way.
+ */
+export const promisesFree = (state: ConnectionState): boolean => {
+  const free = freeOf(state);
+  return Boolean(free?.session && typeof free.left === 'number' && free.left > 0);
+};
+
 /** Whether the free answers ended on this page, after which the chat invites the visitor to sign in. */
 export const freeEnded = (state: ConnectionState): boolean => Boolean(freeOf(state)?.ended);
 

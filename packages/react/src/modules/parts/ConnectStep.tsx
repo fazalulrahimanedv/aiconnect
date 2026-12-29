@@ -1,12 +1,13 @@
 // A module's connection step: the AIs the visitor may pick, the step of a sign in in progress, or what the wallet
-// is doing. On a site with a site key, the empty conversation says the first questions are answered for free, and
-// once the free answers ended, the invitation to sign in takes the step's place (FreeAnswers.tsx).
+// is doing. On a site with a site key, the empty conversation says the first questions are answered for free
+// once the gateway said some are left, and once the free answers ended, the invitation to sign in takes the
+// step's place (FreeAnswers.tsx).
 
 import { useAiConnect } from '../../AiConnectProvider.tsx';
 import { ConnectChoices } from '../../connect/ConnectChoices.tsx';
 import { WebSigningIn } from '../../WebAccountStep.tsx';
 import { ConnectNote } from './ConnectNote.tsx';
-import { answersFree, freeEnded, FreeIntro, FreeInvitation } from './FreeAnswers.tsx';
+import { answersFree, freeEnded, FreeIntro, FreeInvitation, promisesFree } from './FreeAnswers.tsx';
 
 // The choices in the conversation, which say that the question asked first waits for them.
 function ChoicesCard({ pending }: { pending: boolean }) {
@@ -36,7 +37,8 @@ export function ConnectStep({ pending, compact = false }: { pending: boolean; co
         return <FreeInvitation />;
       }
       if (answersFree(state)) {
-        return pending ? null : <FreeIntro />;
+        // No promise, and no sign in pushed either, while the gateway has not said answers are left (#2039).
+        return pending || !promisesFree(state) ? null : <FreeIntro />;
       }
       return <ChoicesCard pending={pending} />;
     default:
