@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ConnectButton, useAiChat, useAiConnect } from '@tensorpass/aiconnect-react';
 import { ChatView } from './ChatView.tsx';
+import { showsChat } from './chatGate.ts';
 import { demoTools } from './demoTools.ts';
 import { SegmentedControl } from './SegmentedControl.tsx';
 import { SdkMode } from './sdkMode/SdkMode.tsx';
@@ -34,8 +35,12 @@ function HookChat() {
 function Chats() {
   const { state } = useAiConnect();
   const [mode, setMode] = useState(MODES[0].id);
-  if (state.status !== 'connected') {
+  if (!showsChat(state)) {
     return <p>Connect your AI to ask for a book that fits your mood.</p>;
+  }
+  // The SDK mode needs a connected account; free answers take the hook chat.
+  if (state.status !== 'connected') {
+    return <HookChat />;
   }
   return (
     <>
