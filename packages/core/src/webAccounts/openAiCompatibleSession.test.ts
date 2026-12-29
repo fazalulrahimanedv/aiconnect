@@ -294,6 +294,27 @@ test('a model the provider does not offer is refused with the code the site word
   });
 });
 
+test('a model the visitor\'s plan does not include is refused as unavailable, not as a generic refusal', async () => {
+  // Anthropic's permission refusal for a model outside the account's plan, and the same refusal in a stream.
+  const message = 'Your API key does not have access to model claude-fable-5-2.';
+  const refusal = Response.json({ error: { type: 'permission_error', message } }, { status: 403 });
+  await assert.rejects(webSession(config(played([refusal]).fetch)).chat({ messages: [] }), {
+    status: 403, message: `OpenRouter: ${message}`, code: 'model_unavailable',
+  });
+  const streamed = { error: { code: 403, message: 'The model claude-fable-5-2 is not available on your plan.' } };
+  await assert.rejects(webSession(config(played([stream([streamed])]).fetch)).chat({ messages: [] }), {
+    status: 403, code: 'model_unavailable',
+  });
+  // A 403 about the question itself stays a generic refusal, even when it names the model.
+  const flagged = Response.json(
+    { error: { code: 403, message: 'Your chosen model requires moderation and your input was flagged' } },
+    { status: 403 },
+  );
+  await assert.rejects(webSession(config(played([flagged]).fetch)).chat({ messages: [] }), {
+    status: 403, code: 'provider_refused',
+  });
+});
+
 test('a refused call carries the provider\'s status, its own message and the code the site words', async () => {
   const refusal = Response.json(
     { error: { type: 'plan_error', code: 'plan_site_rate_limited', message: 'Too many requests from this site.' } },

@@ -120,6 +120,8 @@ const PROVIDER_CODES: Record<string, WalletFailureCode> = {
   invalid_api_key: 'account_key_invalid',
   API_KEY_INVALID: 'account_key_invalid',
   model_not_found: 'model_unavailable',
+  model_not_available: 'model_unavailable',
+  model_access_denied: 'model_unavailable',
   openrouter_key_limit: 'account_limit',
   openrouter_workspace_budget: 'account_limit',
   openrouter_guardrail_budget: 'account_limit',

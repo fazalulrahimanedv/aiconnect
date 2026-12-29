@@ -49,5 +49,7 @@ test('an invalid key is told from other bad requests by its code, and a model no
   // Gemini's OpenAI compatible endpoint gives every bad request, an invalid key among them, this one code.
   assert.equal(refusalCodeOf(400, 'INVALID_ARGUMENT'), 'provider_refused');
   assert.equal(refusalCodeOf(404, 'model_not_found'), 'model_unavailable');
+  assert.equal(refusalCodeOf(403, 'model_not_available'), 'model_unavailable');
+  assert.equal(refusalCodeOf(403, 'model_access_denied'), 'model_unavailable');
   assert.equal(refusalCodeOf(404, 'NOT_FOUND'), 'model_unavailable');
 });

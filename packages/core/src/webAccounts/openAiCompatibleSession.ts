@@ -65,10 +65,27 @@ function isTooLong({ message, metadata }: ProviderError, status: number): boolea
     || (status === 400 && typeof message === 'string' && TOO_LONG_MESSAGE.test(message));
 }
 
-// The code that names a refusal more precisely than its status: the gateway's `error.code`, or for OpenRouter,
-// whose `error.code` is the status, the budget that stopped the request (`metadata.limit_source`) or the length of
-// the conversation.
+// A model the visitor's plan or key does not include, refused with a 403 and named in the message only, as
+// Anthropic refuses it: "Your API key does not have access to model claude-fable-5-2." Without this it reads
+// as a generic refusal and the visitor is told to try again, which cannot help (#2072).
+const MODEL_ACCESS_MESSAGE = new RegExp(
+  'does not have access to (?:the )?model\\b'
+  + '|model\\b[^.]*\\bnot available (?:on|for|to) (?:your|the) (?:plan|account|subscription)\\b'
+  + '|(?:plan|subscription) does not include[^.]*\\bmodel\\b'
+  + '|model\\b[^.]*\\bnot included in (?:your|the) (?:plan|subscription)\\b', 'i',
+);
+
+function isModelAccess({ message }: ProviderError, status: number): boolean {
+  return status === 403 && typeof message === 'string' && MODEL_ACCESS_MESSAGE.test(message);
+}
+
+// The code that names a refusal more precisely than its status: a model outside the visitor's plan, named in
+// the message, the gateway's `error.code`, or for OpenRouter, whose `error.code` is the status, the budget that
+// stopped the request (`metadata.limit_source`) or the length of the conversation.
 function providerCodeOf(detail: ProviderError | undefined, status: number): string | undefined {
+  if (detail && isModelAccess(detail, status)) {
+    return 'model_not_found';
+  }
   if (typeof detail?.code === 'string') {
     return detail.code;
   }
