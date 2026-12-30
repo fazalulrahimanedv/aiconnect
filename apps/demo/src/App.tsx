@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ConnectButton, useAiChat, useAiConnect } from '@tensorpass/aiconnect-react';
 import { ChatView } from './ChatView.tsx';
-import { showsChat } from './chatGate.ts';
 import { demoTools } from './demoTools.ts';
 import { SegmentedControl } from './SegmentedControl.tsx';
 import { SdkMode } from './sdkMode/SdkMode.tsx';
@@ -35,10 +34,9 @@ function HookChat() {
 function Chats() {
   const { state } = useAiConnect();
   const [mode, setMode] = useState(MODES[0].id);
-  if (!showsChat(state)) {
-    return <p>Connect your AI to ask for a book that fits your mood.</p>;
-  }
-  // The SDK mode needs a connected account; free answers take the hook chat.
+  // The hook chat stays on the page while no account is connected: TensorPass's free answers can answer
+  // there, and only the chat knows an answer still runs when the last free one ends. ChatView hides its
+  // form once nothing can answer. The SDK mode needs a connected account.
   if (state.status !== 'connected') {
     return <HookChat />;
   }
