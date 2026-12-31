@@ -1,9 +1,10 @@
 // TensorPass's free answers on a site with its site key, the gateway played: a visitor signed in to nothing gets
 // the free answers with the count left under each, then the invitation to sign in, TensorPass first; a page opened
 // later shows the invitation at once; the demo's own chat keeps its last free answer; free answers that end in
-// the middle of an answer show the invitation alone,
-// and the answer ends once the visitor signs in; a site without a key keeps the connection step; a browser a program
-// drives gets no free answer; and a TensorPass account whose week of free answers is used gets the plans.
+// the middle of an answer show the invitation alone, and the answer ends once the visitor signs in; a site without
+// a key keeps the connection step; a page that loads its chat on the visitor's click answers the question of that
+// click; a browser a program drives gets no free answer; and a TensorPass account whose week of free answers is
+// used gets the plans.
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -71,15 +72,16 @@ test.describe('a visitor signed in to nothing', () => {
     await playFreeAnswers(context, { left: 3 });
     await asVisitorBrowser(page);
     await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
-    await expect(page.locator('.aic-free-intro')).toHaveText(
-      'This site answers your first few questions for free, with no sign in. Free AI models write the answers, and '
-      + 'their providers may use your question for training.');
+    await expect(page.locator('.aic-free-intro')).toHaveText('Ask here with no sign in. Free answers depend on '
+      + 'availability. Free AI models write them, and their providers may use your question for training.');
     await shot(page, 'empty');
     await useTheFreeAnswers(page);
 
     const invitation = page.locator('.aic-invite');
     await expect(invitation).toContainText('Keep the conversation going');
-    await expect(invitation.locator('button, a').first()).toHaveText('Continue with TensorPass5 free answers a week');
+    await expect(invitation).toHaveAccessibleName('Keep the conversation going');
+    await expect(invitation.locator('button, a').first())
+      .toHaveText('Continue with TensorPassFree answers when available');
     await expect(invitation.getByRole('button', { name: 'Continue with OpenRouter' })).toBeVisible();
     await shot(page, 'invitation');
 
@@ -88,17 +90,6 @@ test.describe('a visitor signed in to nothing', () => {
     await expect(page.locator('.aic-invite')).toHaveCount(1);
     await expect(page.locator('.aic-answer')).toHaveCount(3);
     await shot(page, 'invitation-pending');
-  });
-
-  test('the demo\'s own chat keeps the last free answer', async ({ page, context }) => {
-    await playFreeAnswers(context, { left: 1 });
-    await asVisitorBrowser(page);
-    await page.goto(`/?siteKey=${SITE_KEY}`);
-    await page.getByPlaceholder('A calm book for tonight').fill('A calm book');
-    await page.getByRole('button', { name: 'Ask' }).click();
-    await expect(page.locator('.answer')).toHaveText('Try Piranesi.');
-    await expect(page.getByText('Connect your AI to ask for a book that fits your mood.')).toBeVisible();
-    await expect(page.getByPlaceholder('A calm book for tonight')).toHaveCount(0);
   });
 
   test('a page opened after the free answers ended shows the invitation under the question at once', async ({
@@ -110,6 +101,10 @@ test.describe('a visitor signed in to nothing', () => {
     await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
     await ask(page, 'A calm book');
     await expect(page.locator('.aic-invite')).toContainText('You have used the free answers of this site.');
+    // No answer came, so the invitation asks to keep no conversation going, and its reason line names it (#984).
+    await expect(page.locator('.aic-invite-title')).toHaveCount(0);
+    await expect(page.locator('.aic-invite')).toHaveAccessibleName(
+      'You have used the free answers of this site. Choose an account to continue.');
     await expect(page.locator('.aic-question')).toHaveCount(1);
     await expect(page.locator('.aic-error')).toHaveCount(0);
 
@@ -126,8 +121,44 @@ test.describe('a visitor signed in to nothing', () => {
     await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
     await ask(page, 'A calm book');
     await expect(page.locator('.aic-invite')).toContainText('Free answers are paused on this site for today.');
+    await expect(page.locator('.aic-invite')).not.toContainText('Keep the conversation going');
   });
 
+});
+
+test.describe('the demo\'s own chat', () => {
+  test.use({ userAgent: CHROME });
+
+  test('the demo\'s own chat keeps the last free answer', async ({ page, context }) => {
+    await playFreeAnswers(context, { left: 1 });
+    await asVisitorBrowser(page);
+    await page.goto(`/?siteKey=${SITE_KEY}`);
+    await page.getByPlaceholder('A calm book for tonight').fill('A calm book');
+    await page.getByRole('button', { name: 'Ask' }).click();
+    await expect(page.locator('.answer')).toHaveText('Try Piranesi.');
+    await expect(page.getByText('Connect your AI to ask for a book that fits your mood.')).toBeVisible();
+    await expect(page.getByPlaceholder('A calm book for tonight')).toHaveCount(0);
+  });
+
+});
+
+test.describe('a visitor whose free answers ended', () => {
+  test.use({ userAgent: CHROME });
+
+  test('a page loaded again after the last free answer shows the conversation, with that answer', async ({
+    page, context,
+  }) => {
+    await playFreeAnswers(context, { left: 3 });
+    await asVisitorBrowser(page);
+    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+    await useTheFreeAnswers(page);
+    await expect(page.locator('.aic-answer').last()).toHaveText('Try Piranesi.');
+    await page.reload();
+    await expect(page.locator('.aic-question')).toContainText(['A calm book', 'Another one', 'And a last one']);
+    await expect(page.locator('.aic-answer')).toHaveCount(3);
+    await expect(page.locator('.aic-invite')).toContainText('Keep the conversation going');
+    await shot(page, 'reloaded');
+  });
 });
 
 test.describe('a visitor whose last free answer still streams', () => {
@@ -214,6 +245,40 @@ test.describe('a visitor signed in to nothing, in another language or on a site 
   });
 });
 
+// Sends a question as a page's own code does, with no event a person's hand gives.
+async function askFromTheCode(page: Page, question: string) {
+  await page.evaluate((words) => {
+    const field = document.querySelector<HTMLTextAreaElement>('textarea')!;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, words);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }, question);
+  await page.evaluate(() => document.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+}
+
+test.describe('a page that loads its chat on the visitor\'s click', () => {
+  test.use({ userAgent: CHROME });
+
+  test('gets the free answer to the question that click asked', async ({ page, context }) => {
+    const free = { left: 3, calls: [] as string[] };
+    await playFreeAnswers(context, free);
+    await asVisitorBrowser(page);
+    await page.route(({ pathname }) => pathname === '/', async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const body = html.replace(/<script type="module" src="(\/src\/main\.tsx[^"]*)"><\/script>/,
+        '<button onclick="import(\'$1\')">A calm book</button>');
+      expect(body).not.toBe(html);
+      await route.fulfill({ response, body });
+    });
+    await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
+    await page.getByRole('button', { name: 'A calm book' }).click();
+    await expect(page.locator('.aic-free-intro')).toBeVisible();
+    await askFromTheCode(page, 'A calm book');
+    await expect(page.locator('.aic-answer')).toHaveText('Try Piranesi.');
+    await expect(page.locator('.aic-free-left')).toHaveText('2 free answers left on this site');
+  });
+});
+
 test.describe('a script on the page', () => {
   test.use({ userAgent: CHROME });
 
@@ -225,12 +290,7 @@ test.describe('a script on the page', () => {
     await asVisitorBrowser(page);
     await page.goto(`/?module=inline&siteKey=${SITE_KEY}`);
     await expect(page.locator('.aic-free-intro')).toBeVisible();
-    await page.evaluate(() => {
-      const field = document.querySelector<HTMLTextAreaElement>('textarea')!;
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'A calm book');
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await page.evaluate(() => document.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await askFromTheCode(page, 'A calm book');
     await expect(page.locator('.aic-question')).toContainText('A calm book');
     await expect(page.locator('.aic-invite')).toContainText('Free answers are not available here.');
     await expect(page.locator('.aic-question')).toHaveCount(1);
